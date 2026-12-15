@@ -3,6 +3,11 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.5.1] — 2026-12-15
+
+### Corrigé
+- Page 401 (mode Portier) : le style en ligne était refusé par sa propre CSP, la page s'affichait brute. Feuille de style intégrée autorisée par son empreinte (`style-src 'sha256-…'`), mise en page Graphite claire et sombre, `noindex`.
+
 ## [0.5.0] — 2026-12-15
 
 ### Ajouté
