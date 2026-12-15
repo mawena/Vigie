@@ -3,6 +3,12 @@
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions
 [SemVer](https://semver.org/lang/fr/).
 
+## [0.5.0] — 2026-12-15
+
+### Ajouté
+- Conf nginx (`deploiement/nginx-vigie.conf`) : `robots.txt` « Disallow: / », `X-Robots-Tag: noindex`, en-têtes de sécurité sans doublon, fichiers cachés en 404, pages 404/50x Graphite. Les snippets `prive-entetes.conf` et `prive-fichiers.conf` sont dans `deploiement/`.
+- Sauvegarde nocturne (`vigie-sauvegarde`, service et timer systemd) de la base vers `storagebox:vigie/sauvegardes`, 30 jours gardés, contrôle d'intégrité, restauration d'essai faite.
+
 ## [0.4.0] — 2026-11-17
 
 Mode Portier.

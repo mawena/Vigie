@@ -175,5 +175,11 @@ scripts/construire-deb.sh            # dist/vigie_<version>_amd64.deb + SHA256SU
 scripts/publier-apt.sh dist/*.deb    # dépôt APT signé sur la branche gh-pages
 ```
 
+## Mise en ligne privée
+
+Conf nginx de production : `deploiement/nginx-vigie.conf` (snippets `deploiement/prive-*.conf` : robots `Disallow: /`, `noindex`, en-têtes, fichiers cachés en 404, pages d'erreur).
+
+Sauvegarde nocturne : `deploiement/vigie-sauvegarde` (copier dans `/usr/local/sbin`, puis les unités `vigie-sauvegarde.service` et `.timer` dans `/etc/systemd/system`, `systemctl enable --now vigie-sauvegarde.timer`). Archive `.tar.gz` envoyée vers `storagebox:vigie/sauvegardes`, 30 jours gardés.
+
 ## Licence
 MIT.
