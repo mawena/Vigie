@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Sauvegarde quotidienne des données de Vigie vers la Storage Box (rclone), rétention 30 jours.
+# Copie cohérente à chaud (sqlite3 .backup), contrôle d'intégrité, archive compressée, envoi, ménage.
+# Lancé par vigie-sauvegarde.timer (root). Variables : BASE, EXTRA, RCLONE_CONF, DISTANT, GARDER_JOURS.
+# Restaurer : arrêter le service, « tar xzf vigie-AAAAMMJJ-HHMMSS.tar.gz », copier la base et les
+# fichiers annexes à leur place, remettre le propriétaire d'origine, supprimer les fichiers
+# -wal et -shm, redémarrer le service.
+set -euo pipefail
+
+BASE="${BASE:-/home/charles-gamligo/.local/share/vigie/historique.db}"
+EXTRA="${EXTRA-}"
+RCLONE_CONF="${RCLONE_CONF:-/etc/canape/rclone.conf}"
+DISTANT="${DISTANT:-storagebox:vigie/sauvegardes}"
+GARDER_JOURS="${GARDER_JOURS:-30}"
+
+[ -f "$BASE" ] || { echo "Base introuvable : $BASE" >&2; exit 1; }
+travail="$(mktemp -d)"
+trap 'rm -rf "$travail"' EXIT
+nom="vigie-$(date -u +%Y%m%d-%H%M%S)"
+mkdir "$travail/$nom"
+copie="$travail/$nom/$(basename "$BASE")"
+
+sqlite3 "$BASE" ".timeout 10000" ".backup '$copie'"
+verdict="$(sqlite3 "$copie" 'PRAGMA integrity_check;')"
+[ "$verdict" = ok ] || { echo "Copie corrompue : $verdict" >&2; exit 1; }
+for f in $EXTRA; do [ -f "$f" ] && cp -p "$f" "$travail/$nom/"; done
+tar -C "$travail" -czf "$travail/$nom.tar.gz" "$nom"
+
+rclone --config "$RCLONE_CONF" copyto "$travail/$nom.tar.gz" "$DISTANT/$nom.tar.gz"
+rclone --config "$RCLONE_CONF" delete --min-age "${GARDER_JOURS}d" --include 'vigie-*.tar.gz' "$DISTANT"
+echo "Sauvegarde envoyée : $DISTANT/$nom.tar.gz ($(du -h "$travail/$nom.tar.gz" | cut -f1))"
