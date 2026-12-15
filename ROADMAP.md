@@ -46,6 +46,7 @@
 
 ## Mise en ligne privée (0.5.0)
 - [x] **0.5.0** (2026-12-15) : mise en ligne privée (robots, en-têtes, fichiers cachés, pages d'erreur, sauvegarde nocturne).
+- [x] **0.5.1** (2026-12-15) : page 401 en Graphite, conforme à sa CSP.
 
 ## Plus tard (idées)
 - [ ] Garder l'état des alertes au redémarrage (annoncer le retour à la normale d'un problème
