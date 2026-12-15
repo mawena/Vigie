@@ -130,7 +130,7 @@ fn repondre(req: Request, acces: &Acces, nom: &str, h: &Historique, partage: &Pa
                 .with_header(entete("WWW-Authenticate", "Basic realm=\"Vigie\", charset=\"UTF-8\""))
                 .with_header(entete("Content-Type", "text/html; charset=utf-8"))
                 .with_header(entete("Cache-Control", "no-store"))
-                .with_header(entete("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"));
+                .with_header(entete("Content-Security-Policy", &csp_401()));
         }
         let _ = req.respond(r);
         return;
@@ -195,13 +195,35 @@ fn encoder(s: &str) -> String {
         .collect()
 }
 
+/// Feuille de style de la page 401 (charte Graphite), autorisée par son empreinte dans la CSP.
+const STYLE_401: &str = ":root{color-scheme:light dark;--bg:#f7f7f8;--surface:#fff;--fg:#18181b;--muted:#52525b;--line:#e4e4e7;--accent:#18181b;--accent-fg:#fff}\
+@media(prefers-color-scheme:dark){:root{--bg:#0e0e10;--surface:#161618;--fg:#ececee;--muted:#a1a1aa;--line:rgba(255,255,255,.08);--accent:#ececee;--accent-fg:#0e0e10}}\
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}\
+main{width:100%;max-width:26rem;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:2rem}\
+h1{margin:0 0 .5rem;font-size:1.25rem;font-weight:600;letter-spacing:-.01em}p{margin:0 0 1.5rem;color:var(--muted)}\
+a{display:block;text-align:center;padding:.75rem 1rem;border-radius:8px;background:var(--accent);color:var(--accent-fg);font-weight:500;text-decoration:none}\
+a:focus-visible{outline:2px solid var(--fg);outline-offset:2px}";
+
+/// CSP de la page 401 : rien d'autre que sa feuille de style intégrée.
+fn csp_401() -> String {
+    use base64::Engine;
+    use sha2::Digest;
+    let h = sha2::Sha256::digest(STYLE_401.as_bytes());
+    format!(
+        "default-src 'none'; style-src 'sha256-{}'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        base64::engine::general_purpose::STANDARD.encode(h)
+    )
+}
+
 /// Page de la réponse 401 en mode Portier : HTTP Basic reste possible, lien vers Portier.
 fn page_401(lien: &str) -> String {
     format!(
         "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\">\
-<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Identification requise — Vigie</title></head>\
-<body style=\"font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.5\">\
-<h1>Identification requise</h1><p><a href=\"{}\" style=\"display:inline-block;padding:.6rem 1rem;border-radius:.4rem;background:#1f5fbf;color:#fff;text-decoration:none\">Se connecter via Portier</a></p></body></html>",
+<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\">\
+<title>Identification requise — Vigie</title><style>{}</style></head>\
+<body><main><h1>Identification requise</h1><p>Vigie est réservé. Connectez-vous avec votre compte Portier pour continuer.</p>\
+<a href=\"{}\">Se connecter via Portier</a></main></body></html>",
+        STYLE_401,
         echapper(lien)
     )
 }
@@ -521,6 +543,9 @@ mod tests {
         assert!(lien_connexion(&sans_url, Some("vigie.mawena.cloud"), None, "/").is_none());
         assert!(page_401("https://p/connexion?retour=a&b").contains("Se connecter via Portier") );
         assert!(page_401("x&y").contains("x&amp;y"));
+        let page = page_401("x");
+        assert!(page.contains(&format!("<style>{}</style>", STYLE_401)));
+        assert!(csp_401().contains("style-src 'sha256-") && !page.contains("style=\""));
     }
 
     #[test]
